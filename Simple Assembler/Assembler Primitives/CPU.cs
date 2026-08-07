@@ -101,7 +101,7 @@ namespace Simple_Assembler.Assembler_Primitives
                 var steps = 1;
                 Operation[] operations;
 
-                var values = instEncoder.getOperandRegisters(instPortions.Skip(1).ToArray());
+                var values = instEncoder.getOperandRegisters(out _, instPortions.Skip(1).ToArray());
 
                 if (op.GetType().IsSubclassOf(typeof(SymbolicOperation)))
                 {

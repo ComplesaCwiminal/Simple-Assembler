@@ -35,10 +35,9 @@ namespace Simple_Assembler.Assembler_Primitives
         {
             return true;
         }
-
         public override string ToString()
         {
-            return $"Register: {Mnemonic} - Address: 0x{Convert.ToHexString(Address.ConvertToBytes(1))} | {ValidOperations.ToString()}";
+            return $"Register: {Mnemonic} - Address: {Address.ToString()} | {ValidOperations.ToString()}";
         }
 
     }

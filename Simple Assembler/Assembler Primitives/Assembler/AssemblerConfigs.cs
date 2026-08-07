@@ -7,9 +7,15 @@ namespace Simple_Assembler
 {
     public sealed record AssemblerConfigs
     {
-        public required TextWriter output {  get; init; }
+        public required Stream output {  get; init; }
         public required TextReader input {  get; init; }
 
         public required CPU architecture { get; init; }
+        public bool consoleMode { get; internal set; } = false;
+
+        public static AssemblerConfigs GetConsoleConfig(CPU cpu, string code)
+        {
+            return new AssemblerConfigs() { output = new MemoryStream(), input = new StringReader(code), architecture = cpu, consoleMode = true };
+        }
     }
 }

@@ -7,7 +7,14 @@ namespace Simple_Assembler.Assembler_Primitives.Exceptions
 {
     public class UndefinedSymbolException : AssemblerException
     {
-        public Symbol Symbol;
+        public Symbol? Symbol;
+        public Operation? Operation;
+
+        public UndefinedSymbolException(Operation operation) : base()
+        {
+            Operation = operation;
+        }
+
         public UndefinedSymbolException(Symbol symbol) : base() 
         { 
             Symbol = symbol;

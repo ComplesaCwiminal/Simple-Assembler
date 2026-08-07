@@ -28,25 +28,40 @@ namespace Simple_Assembler.Assembler_Primitives
 
         public Operation GetOperation(IOperation operation, params string[] operands)
         {
-            return GetOperation(operation, getOperandRegisters(operands));
+            var vals = getOperandRegisters(out var hasSymbols, operands);
+            return GetOperation(operation, hasSymbols, vals);
         }
+
         public Operation GetOperation(IOperation operation, params IValue[] operands)
         {
-            var op = new Operation(runner, operation, operands);
+            var hasSymbols = false;
+            foreach (var v in operands)
+            {
+                if (v.IsSymbol)
+                {
+                    hasSymbols = true;
+                }
+            }
+
+            return GetOperation(operation, hasSymbols, operands);
+        }
+
+        public Operation GetOperation(IOperation operation, bool hasSymbols, params IValue[] operands)
+        {
+
+            var op = new Operation(runner, operation, operands, hasSymbols);
 
             return op;
         }
 
-        public virtual bool TryParseIMM(string val, [NotNullWhen(true)] out IMM? imm)
+        public virtual bool TryParseSymbol(string val, [NotNullWhen(true)] out ByteConvertible<object>? bytes)
         {
-            // Get the IMM base
-            imm = (IMM)runner.registers["IMM"];
-
             var toParse = string.Empty;
             if (val.StartsWith('#'))
             {
                 toParse = new string(val.Skip(1).ToArray()); // Remove the '#' and we'll try parsing.
-            } else
+            }
+            else
             {
                 toParse = val;
             }
@@ -54,59 +69,94 @@ namespace Simple_Assembler.Assembler_Primitives
             // If it's a hexadecimal string then convert it.
             if (toParse.Length > 2)
             {
-                // Try and parse it as binary, hex, or octal
-                if (toParse.StartsWith("0x")) {
-                    imm.SetValue(Convert.ToUInt16(new string(toParse.Skip(2).ToArray()), 16));
-                    return true;
-                } else if(toParse.StartsWith("0b"))
+                
+                // More cases may be added later
+                switch (toParse[0])
                 {
-                    imm.SetValue(Convert.ToUInt16(new string(toParse.Skip(2).ToArray()), 2));
-                    return true;
+                    case '\'': // A char literal must start and end with '' and only be one character in the middle.. duh lmao
+                        if ((toParse.EndsWith("\'")))
+                        {
+                            try
+                            {
+                                bytes = Convert.ToChar(toParse[1..(toParse.Length - 1)]);
+                                return true;
+                            }
+                            catch
+                            {
+                                throw new InvalidRegisterUsageException("Cannot define a char literal made of multiple chars");
+                            }
+                        } else
+                        {
+                            throw new InvalidRegisterUsageException("Cannot use special character \' in this context!");
+                        }
+                        break;
                 }
-                else if (toParse.StartsWith("0o"))
+
+                var value = new string(toParse.Skip(2).ToArray());
+
+                switch (toParse[new Range(0, 1)])
                 {
-                    imm.SetValue(Convert.ToUInt16(new string(toParse.Skip(2).ToArray()), 8));
-                    return true;
+                    case "0x":
+                        bytes = (Convert.ToUInt16(value, 16));
+                        return true;
+                    case "0b":
+                        bytes = (Convert.ToUInt16(value, 2));
+                        return true;
+                    case "0o":
+                        bytes = (Convert.ToUInt16(new string(toParse.Skip(2).ToArray()), 8));
+                        return true;
                 }
             }
-            
             if (ushort.TryParse(toParse, out var res))
             {
                 if (res > (2 ^ (runner.immLength * 8)))
                 {
-                    imm = null;
+                    bytes = null;
                     return false;
                     //throw new InvalidRegisterUsageException("Supplied operand is too big for this CPU!");
                 }
+                bytes = res;
 
-                imm.SetValue(res);
                 return true;
             }
             else
             {
                 if (toParse.Length <= runner.immLength)
                 {
-                    imm.SetValue(new byte[2] { (byte)(toParse.Length > 0 ? toParse[0] : '\x0000'), (byte)(toParse.Length > 1 ? toParse[1] : '\x0000') });
+                    bytes = (new byte[2] { (byte)(toParse.Length > 0 ? toParse[0] : '\x0000'), (byte)(toParse.Length > 1 ? toParse[1] : '\x0000') });
                     return true;
                 }
                 else
                 {
-                    imm = null;
+                    bytes = null;
                     return false;
                     //throw new InvalidRegisterUsageException("Supplied operand is too big for this CPU!");
                 }
             }
         }
-
-
-        public virtual IValue[] getOperandRegisters(params string[] operands)
+        public virtual bool TryParseIMM(string val, [NotNullWhen(true)] out IMM? imm)
         {
+            if(TryParseSymbol(val, out var bytes)) {
+                // Get the IMM base
+                imm = (IMM)runner.registers["IMM"] with { };
+
+                imm.SetValue(bytes.Value);
+                return true;
+            }
+            imm = null;
+            return false;
+        }
+
+
+        public virtual IValue[] getOperandRegisters(out bool hasSymbols, params string[] operands)
+        {
+            hasSymbols = false;
             var operandRegisters = new IValue[operands.Length];
             // Turn the mnemonics from the instruction into their actual registers.
             for (int i = 0; i < operands.Length; i++)
             {
                 // Just try and get the value from the register list
-                if (runner.registers.TryGetValue(operands[i], out var reg))
+                if (runner.registers.TryGetValue(operands[i].ToUpperInvariant(), out var reg))
                 {
                     operandRegisters[i] = reg;
                 }
@@ -119,8 +169,9 @@ namespace Simple_Assembler.Assembler_Primitives
                     }
                     else
                     {
+                        hasSymbols = true;
                         // In this case the mnemonic is the symbols label. It'll need later combthrough to be resolved, though.
-                        operandRegisters[i] = new Symbol() { Mnemonic = operands[i]};
+                        operandRegisters[i] = new Symbol() { Mnemonic = operands[i].ToUpperInvariant() };
                     }
                 }
             }

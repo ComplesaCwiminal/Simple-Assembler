@@ -7,13 +7,13 @@ namespace Simple_Assembler.Defined_CPUs
 {
     abstract class CPU_definition
     {
-        public CPU definedCPU { get; internal set; }
+        public CPU definedCPU { get; init; }
 
-        public abstract void Init();
+        internal abstract CPU Init();
 
         public CPU_definition()
         {
-            Init();
+            definedCPU = Init();
             if (definedCPU == null)
             {
                 throw new InvalidOperationException();

@@ -19,7 +19,7 @@ namespace Simple_Assembler.Assembler_Primitives.Basic
 
         public override bool IsSymbol { get; init; } = false;
 
-        public byte[] value { get; private set; } = { 0 };
+        public ByteConvertible<object> value { get; private set; } = 0;
 
         public IMM()
         {
@@ -31,10 +31,9 @@ namespace Simple_Assembler.Assembler_Primitives.Basic
             SetValue(BitConverter.GetBytes(val));
         }
 
-        public void SetValue(byte[] val)
+        public void SetValue(ByteConvertible<object> val)
         {
-            // Yeah no clue about this one but hey.
-            value = val.Reverse().ToArray();
+            value = val;
         }
 
         public override bool IsUsageValid(IOperation operation, IValue[] values)
@@ -58,13 +57,6 @@ namespace Simple_Assembler.Assembler_Primitives.Basic
         public override string ToString()
         {
             return base.ToString() + $" | Current value: 0x{Convert.ToHexString(value)}";
-        }
-
-        public static explicit operator IMM(Symbol symbol)
-        {
-            if (!symbol.HasValue) throw new UndefinedSymbolException("Attempted to use symbol before it was resolved!", symbol);
-            var imm = new IMM() { value = symbol.GetValue() };
-            return imm;
         }
     }
 }

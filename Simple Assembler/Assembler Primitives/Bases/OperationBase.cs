@@ -56,18 +56,30 @@ namespace Simple_Assembler.Assembler_Primitives
             }
 
             // Add the opcode
-            outputs.AddRange(Address.ConvertToBytes(runner.operandsLength / 8));
+            outputs.AddRange(Address.ConvertToBytes(runner.opcodeLength / 8));
 
             for (var i = 0; i < OutputMapping.Length; i++)
             {
                 if (OutputMapping[i] == null)
                 {
-                    outputs.Add(0x0); // Add an empty byte because it means it's been skipped.
+                    for (var i2 = 0; i2 <= runner.operandsLength / 8; i2++)
+                    {
+                        outputs.Add(0x0); // Add an empty byte because it means it's been skipped.
+                    }
                 }
                 else
                 {
 
                     var value = values[OutputMapping[i].GetValueOrDefault()];
+                    if (value.GetType().IsAssignableTo(typeof(Symbol)))
+                    {
+                        //var symbol = (Symbol)value;
+                        IMM imm = (runner.registers["IMM"] as IMM);
+                        imm.SetValue(((Symbol)value).GetValue());
+                        value = imm;
+                    }
+
+
                     if (value.GetType().IsAssignableTo(typeof(IMM)))
                     {
                         // The IMM shouldn't appear twice.
@@ -75,7 +87,7 @@ namespace Simple_Assembler.Assembler_Primitives
                         {
                             throw new ImmDuplicatesException((IMM)value);
                         }
-                        immBytes = ((IMM)value).value;
+                        immBytes = ((IMM)value).value.ConvertToBytes(runner.immLength);
                     }
 
                     outputs.AddRange(value.Address.ConvertToBytes(runner.operandsLength / 8));
@@ -124,7 +136,7 @@ namespace Simple_Assembler.Assembler_Primitives
 
         public override string ToString()
         {
-            return $"Operation: {Mnemonic} - address: 0x{Convert.ToHexString(Address.ConvertToBytes(1))} ";
+            return $"Operation: {Mnemonic} - address: {Address.ToString()} ";
         }
 
         // Basic operations do not need any init
