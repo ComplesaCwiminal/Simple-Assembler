@@ -17,5 +17,10 @@ namespace Simple_Assembler
         {
             return new AssemblerConfigs() { output = new MemoryStream(), input = new StringReader(code), architecture = cpu, consoleMode = true };
         }
+
+        public static AssemblerConfigs GetConsoleConfig(AssemblerConfigs configs)
+        {
+            return configs with { consoleMode = true };
+        }
     }
 }

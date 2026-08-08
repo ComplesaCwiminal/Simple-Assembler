@@ -14,12 +14,12 @@ namespace Simple_Assembler.Assembler_Primitives.Basic
             this.HasValue = true;
             this.onSymbolResolve();
         }
-        public override ByteConvertible GetValue()
+        public override ByteConvertible GetValue(bool preferAddress = true)
         {
             CheckValuePrereq();
 
             // Normally symbols assume a value indexing attempt, so... there. This will probably crash it.
-            if(this.Mnemonic.StartsWith(IValue.valueSymbol))
+            if(this.Mnemonic.StartsWith(IValue.valueSymbol) || !preferAddress)
             {
                 return base.GetValue();
             }

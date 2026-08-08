@@ -81,7 +81,7 @@ namespace Simple_Assembler.Assembler_Primitives.Basic
             }
         }
 
-        public virtual ByteConvertible GetValue()
+        public virtual ByteConvertible GetValue(bool preferAddress = false)
         {
             CheckValuePrereq();
             if (Mnemonic.StartsWith(IValue.addressSymbol)) 
@@ -101,18 +101,19 @@ namespace Simple_Assembler.Assembler_Primitives.Basic
                         var finalThree = Mnemonic.Substring(Mnemonic.IndexOf('['));
                         if (finalThree.StartsWith('[') && finalThree.EndsWith(']'))
                         {
-                            var idxStr = Mnemonic[new Range(1, Mnemonic.Length - 1)];
+                            var idxStr = Mnemonic[^finalThree.Length..^1];
                             try
                             {
                                 idx = int.Parse(idxStr);
                             }
                             catch
                             {
-                                throw new SymbolIndexingException(idxStr);
+                                throw new SymbolIndexingException("Unable to parse Index!", idxStr);
                             }
                         }
                     }
                 }
+                if(preferAddress) { return Address; }
                 // Values are indexed if they cannot be represented in one IMM (or are a string)
                 return Value.GetValueOrDefault().ConvertToBytes()[idx];
             }

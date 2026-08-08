@@ -6,7 +6,12 @@ namespace Simple_Assembler.Assembler_Primitives.Exceptions
 {
     public class AssemblerException : Exception
     {
-        public AssemblerException() : base() { }
-        public AssemblerException(string message) : base(message) { }
+        public Operation? operation;
+        public AssemblerException(Operation? op = null) : base() {
+            operation = op;
+        }
+        public AssemblerException(string message, Operation? op = null) : base(message) {
+            operation = op;
+        }
     }
 }

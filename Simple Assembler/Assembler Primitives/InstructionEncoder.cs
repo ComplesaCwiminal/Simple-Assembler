@@ -56,6 +56,8 @@ namespace Simple_Assembler.Assembler_Primitives
 
         public virtual bool TryParseSymbol(string val, [NotNullWhen(true)] out ByteConvertible<object>? bytes)
         {
+            val = val.Trim();
+
             var toParse = string.Empty;
             if (val.StartsWith('#'))
             {
@@ -87,14 +89,24 @@ namespace Simple_Assembler.Assembler_Primitives
                             }
                         } else
                         {
-                            throw new InvalidRegisterUsageException("Cannot use special character \' in this context!");
+                            throw new InvalidRegisterUsageException("Cannot use special character (\') in this context!");
+                        }
+                    case '\"':
+                        if ((toParse.EndsWith("\"")))
+                        {
+                            bytes = new ByteConvertible<object>(toParse[1..^1]);
+                            return true;
+                        }
+                        else
+                        {
+                            throw new InvalidRegisterUsageException("Cannot use special character (\") in this context!");
                         }
                         break;
                 }
 
                 var value = new string(toParse.Skip(2).ToArray());
 
-                switch (toParse[new Range(0, 1)])
+                switch (toParse[0..2].ToLowerInvariant())
                 {
                     case "0x":
                         bytes = (Convert.ToUInt16(value, 16));
@@ -103,7 +115,7 @@ namespace Simple_Assembler.Assembler_Primitives
                         bytes = (Convert.ToUInt16(value, 2));
                         return true;
                     case "0o":
-                        bytes = (Convert.ToUInt16(new string(toParse.Skip(2).ToArray()), 8));
+                        bytes = (Convert.ToUInt16(value, 8));
                         return true;
                 }
             }
@@ -147,9 +159,83 @@ namespace Simple_Assembler.Assembler_Primitives
             return false;
         }
 
+        private (char, int) getStringLiteralType(string operand)
+        {
+            if (operand.Contains('\''))
+            {
+                return ('\'', operand.IndexOf('\''));
+            }
+            else if (operand.Contains('\"'))
+            {
+                return ('\"', operand.IndexOf('\"'));
+            }
+            throw new ArgumentException();
+        }
 
         public virtual IValue[] getOperandRegisters(out bool hasSymbols, params string[] operands)
         {
+            char? literalType = null;
+            string? literalValue = null;
+            Range? literalRange = null;
+
+            for (int o = 0; o < operands.Length; o++)
+            {
+                if (literalType == null)
+                {
+                    if (operands[o].Contains('\'') || operands[o].Contains('\"'))
+                    {
+                        var cnt = operands[o].Count('\'');
+                        if (cnt > 1 && cnt != 2) { throw new ArgumentException(); }
+
+                        // The next step can handle these types of literals just fine.
+                        if (operands[o].Count('\'') > 1 || operands[o].Count('\"') > 1)
+                        {
+                            break;
+                        }
+
+                        (var type, var idx) = getStringLiteralType(operands[o]);
+                        literalType = type;
+                        literalValue = operands[o].Substring(idx) + " ";
+                        literalRange = new Range(o, o);
+                    }
+                } else
+                {
+                    if(operands[o].Contains(literalType.Value))
+                    {
+                        literalRange = new Range(literalRange.Value.Start, o);
+                        literalValue += operands[o][0..(operands[o].IndexOf(literalType.Value) + 1)];
+                        literalType = null;
+                        break;
+                    }
+
+                    literalValue += operands[o];
+                }
+            }
+
+            if(literalValue != null)
+            {
+                if (literalType == null)
+                {
+                    var ops = new List<string>();
+
+                    if (literalRange.Value.Start.Value > 0)
+                    {
+                        ops.AddRange(operands[0..literalRange.Value.Start]);
+                    }
+                    ops.Add(literalValue);
+                    if (literalRange.Value.End.Value < operands.Length - 1)
+                    {
+                        ops.AddRange(operands[(literalRange.Value.End.Value + 1)..^0]);
+                    }
+                    operands = ops.ToArray();
+                }
+                else
+                {
+                    throw new ArgumentException();
+                }
+            }
+
+
             hasSymbols = false;
             var operandRegisters = new IValue[operands.Length];
             // Turn the mnemonics from the instruction into their actual registers.
@@ -158,13 +244,13 @@ namespace Simple_Assembler.Assembler_Primitives
                 // Just try and get the value from the register list
                 if (runner.registers.TryGetValue(operands[i].ToUpperInvariant(), out var reg))
                 {
-                    operandRegisters[i] = reg;
+                    operandRegisters[i] = reg with { HasValue = false };
                 }
                 else
                 {
                     if (TryParseIMM(operands[i], out var Imm))
                     {
-                        operandRegisters[i] = Imm; // 'possible null reference' NO THE FUCK IT'S NOT. penis
+                        operandRegisters[i] = Imm with { HasValue = true }; // 'possible null reference' NO THE FUCK IT'S NOT. penis
                                                     // Yeah yeah I fixed it, okay. All you needed was to put in the attribute, idiot.
                     }
                     else

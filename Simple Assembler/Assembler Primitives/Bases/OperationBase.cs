@@ -62,7 +62,7 @@ namespace Simple_Assembler.Assembler_Primitives
             {
                 if (OutputMapping[i] == null)
                 {
-                    for (var i2 = 0; i2 <= runner.operandsLength / 8; i2++)
+                    for (var i2 = 0; i2 < runner.operandsLength / 8; i2++)
                     {
                         outputs.Add(0x0); // Add an empty byte because it means it's been skipped.
                     }
@@ -71,23 +71,26 @@ namespace Simple_Assembler.Assembler_Primitives
                 {
 
                     var value = values[OutputMapping[i].GetValueOrDefault()];
+
                     if (value.GetType().IsAssignableTo(typeof(Symbol)))
                     {
                         //var symbol = (Symbol)value;
-                        IMM imm = (runner.registers["IMM"] as IMM);
-                        imm.SetValue(((Symbol)value).GetValue());
+                        IMM imm = (runner.registers["IMM"] as IMM) with { };
+                        imm.SetValue(((Symbol)value).GetValue(true));
                         value = imm;
                     }
 
-
-                    if (value.GetType().IsAssignableTo(typeof(IMM)))
+                    if (value.HasValue)
                     {
-                        // The IMM shouldn't appear twice.
-                        if (immBytes != null)
+                        if (value.GetType().IsAssignableTo(typeof(IMM)))
                         {
-                            throw new ImmDuplicatesException((IMM)value);
+                            // The IMM shouldn't appear twice.
+                            if (immBytes != null)
+                            {
+                                throw new ImmDuplicatesException((IMM)value);
+                            }
+                            immBytes = ((IMM)value).value.ConvertToBytes(runner.immLength);
                         }
-                        immBytes = ((IMM)value).value.ConvertToBytes(runner.immLength);
                     }
 
                     outputs.AddRange(value.Address.ConvertToBytes(runner.operandsLength / 8));

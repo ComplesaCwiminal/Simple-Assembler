@@ -1,5 +1,6 @@
 ﻿using Simple_Assembler.Assembler_Primitives.Exceptions;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Text;
@@ -116,6 +117,24 @@ namespace Simple_Assembler.Assembler_Primitives
                 return operations;
             }
             throw new InvalidInstructionException($"Unknown Mnemonic, {instPortions[0]}", instruction);
+        }
+
+        public ByteConvertible<object> GetSymbolValue(string[] symbolBody)
+        {
+            List<object> result = new List<object>();
+            foreach (var symbol in symbolBody)
+            {
+                if (instEncoder.TryParseSymbol(symbol, out var value))
+                {
+                    result.Add(value.Value.ConvertToType());
+                }
+                else
+                {
+                    throw new UnknownOperandValueException();
+                }
+            }
+
+            return new ByteConvertible<object>(result);
         }
 
         public override string ToString()

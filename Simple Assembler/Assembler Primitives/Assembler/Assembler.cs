@@ -13,6 +13,7 @@ namespace Simple_Assembler
     {
         public readonly AssemblerConfigs configs;
 
+
         private Dictionary<string, IValue> documentSymbols = new();
         private List<Symbol> operationSymbols = new();
 
@@ -20,7 +21,10 @@ namespace Simple_Assembler
         private MemoryStream intermediate = new();
 
         // How many bytes in we are
-        public uint position { get; private set; } = 0;
+        public uint bytePosition { get; private set; } = 0;
+        private int linePosition { get; set; } = 0;
+        private int inLinePosition { get; set; } = 0;
+        private string currentLine { get; set; } = string.Empty;
 
         private bool FirstPassComplete = false;
         public Assembler(AssemblerConfigs configs)
@@ -55,44 +59,58 @@ namespace Simple_Assembler
             if(str.StartsWith('.'))
             {
                 var chunks = str.Split(' ');
-                var sym = new Symbol() { Mnemonic = chunks[0] };
-                sym.ResolveSymbol(position + 1, new ByteConvertible<object>(chunks.Skip(1))); // It'd be directly after the last written data
-                // Assume it a function header.
+                var sym = new Symbol() { Mnemonic = chunks[0].Substring(1) };
+                var symVal = configs.architecture.GetSymbolValue(string.Join(' ',chunks.Skip(1)).Split(','));
+
+                sym.ResolveSymbol(bytePosition, symVal); // It'd be directly after the last written data
+
+                var bytes = symVal.ConvertToBytes(1);
+
+                lines.Add(bytes);
+                bytePosition += (uint)bytes.Length;
+
+                // Assume its a symbol.
                 documentSymbols.Add(sym.Mnemonic.ToUpperInvariant(), sym);
                 return;
             }
             else if (str.EndsWith(':') && !str.Contains(' '))
             {
                 var hdr = new Header() { Mnemonic = str.Substring(0, str.Length - 1) };
-                hdr.ResolveSymbol(position + 1); // It'd be directly after the last written data
-                // Assume it a function header.
+                hdr.ResolveSymbol(bytePosition);
+
+                // Assume its a function header.
                 documentSymbols.Add(hdr.Mnemonic.ToUpperInvariant(), hdr);
                 return;
             }
 
             var ops = this.configs.architecture.GetOperationsFromInstruction(str);
-            // Assume it's an instruction and if so get all the operations that make up said instruction
+            // Assume it's an instruction and so get all the operations that make up said instruction
 
             foreach (var op in ops) {
 
+                bytePosition += (op.operationType.LengthOverride ?? this.configs.architecture.wordLength); // Advance our position by the amount of instructions, which should be one word long each
+
                 lines.Add(op); // Collate it into the assembly queue
+
                 Console.WriteLine(op.ToString());
+                //Console.WriteLine(bytePosition);
 
                 if (op.TryGetSymbols(out var symbol))
                 {
                     operationSymbols.AddRange(symbol);
                 }
-
-                position += (op.operationType.LengthOverride ?? this.configs.architecture.wordLength); // Advance our position by the amount of instructions, which should be one word long each
             }
         }
 
         internal virtual async Task FirstPass()
         {
+            inLinePosition = 0;
             var next = configs.input.ReadLine();
             //var Imm = (IMM)configs.architecture.registers["IMM"];
             while (next != null)
             {
+                currentLine = next;
+
                 Console.WriteLine(next);
                 // For each line we collect, strip it of trash (comments, padding, etc)
                 next = StripTrash(next);
@@ -104,6 +122,7 @@ namespace Simple_Assembler
                 }
 
                 next = configs.input.ReadLine();
+                inLinePosition++;
             }
             FirstPassComplete = true;
         }
@@ -111,11 +130,22 @@ namespace Simple_Assembler
         internal virtual async Task SecondPass()
         {
             foreach (var op in operationSymbols) {
+                while(!documentSymbols.ContainsKey(op.GetLabel()))
+                {
+                    if(FirstPassComplete)
+                    {
+                        throw new UndefinedSymbolException(op);
+                    }
+                    await Task.Yield();
+                }
+
                 var symbolValue = documentSymbols[op.GetLabel()];
+
                 op.ResolveSymbol(symbolValue.Address, symbolValue.GetValue());
                 Console.WriteLine(op);
             }
 
+            linePosition = 0;
             foreach (var line in lines)
             {
                 if(line.GetType().IsAssignableTo(typeof(Operation)))
@@ -139,6 +169,10 @@ namespace Simple_Assembler
                 {
                     intermediate.Write(((byte[])line));
                 }
+                if (linePosition + 1 < lines.Count)
+                {
+                    linePosition++;
+                }
             }
 
             if(configs.consoleMode)
@@ -157,13 +191,27 @@ namespace Simple_Assembler
 
             var sPass = SecondPass();
 
-            await fPass;
-            await sPass;
-
-            //configs.output.Write(Encoding.Default.GetBytes("What the fuck 2"));
-            configs.input.Dispose();
-            configs.output.Dispose();
-
+            try
+            {
+                await fPass;
+                await sPass;
+            }
+            catch (AssemblerException e)
+            {
+                if (fPass.IsFaulted)
+                {
+                    Console.WriteLine($"Assembler Error! Line: {currentLine} asm:{inLinePosition} threw: {e.ToString()}");
+                }
+                else
+                {
+                    Console.WriteLine($"Assembler Error! Operation: {((Operation)lines[(linePosition)])} \n at Line {linePosition} threw: {e.ToString()}");
+                }
+            }
+            finally
+            {
+                configs.input.Dispose();
+                configs.output.Dispose();
+            }
         }
 
 

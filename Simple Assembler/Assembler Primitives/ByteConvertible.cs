@@ -16,23 +16,46 @@ namespace Simple_Assembler.Assembler_Primitives
         byte[] ConvertToBytes(uint padTo = 0);
         uint GetSize();
 
-        static byte[] ConvertToBytes(object o, uint padTo =  0)
+        static byte[] ConvertToBytes(object o, uint padTo = 0)
         {
-            var rst = IByteConvertible.ConvertObjectToBytes(o);
-            // Short circuit
-            if (padTo >= rst.Length || rst[rst.Length - 1] != 0) { return rst; }
+            byte[] rst = null;
+            if (o is IEnumerable)
+            {
+                var intermediate = new List<byte>();
+                foreach(var item in (IEnumerable)o)
+                {
+                    intermediate.AddRange(ConvertToBytes(item, padTo));
+                }
+                rst = intermediate.ToArray();
+            }
+            else
+            {
+                rst = IByteConvertible.ConvertObjectToBytes(o);
+            }
+
+            if (padTo >= rst.Length) 
+            {
+                var b = new byte[padTo];
+                rst.CopyTo(b, padTo - rst.Length);
+                return b;
+            }
+
+            if (rst[0] != 0)
+            {
+                return rst;
+            }
 
             var lastIdx = padTo;
 
             for (var i = lastIdx; i < rst.Length; i++)
             {
-                if (rst[i] != 0)
+                if (rst[^(int)i] != 0)
                 {
                     lastIdx = i;
                 }
             }
 
-            return rst[new Range(0, (int)(lastIdx))];
+            return rst[^(int)lastIdx..^0];
         }
         internal static byte[] ConvertSingularToBytes(object ob) => ob switch
         {
@@ -43,13 +66,13 @@ namespace Simple_Assembler.Assembler_Primitives
                 false => throw new ArgumentException("Cannot encode non-ascii chars into the binary!")
             },
             bool t => BitConverter.GetBytes(t),
-            ulong uN => BitConverter.GetBytes(uN),
-            uint uN => BitConverter.GetBytes(uN),
-            ushort uN => BitConverter.GetBytes(uN),
-            long n => BitConverter.GetBytes(n),
-            int n => BitConverter.GetBytes(n),
-            short n => BitConverter.GetBytes(n),
-            string s => Encoding.Default.GetBytes(s),
+            ulong uN => BitConverter.GetBytes(uN).Reverse().ToArray(),
+            uint uN => BitConverter.GetBytes(uN).Reverse().ToArray(),
+            ushort uN => BitConverter.GetBytes(uN).Reverse().ToArray(),
+            long n => BitConverter.GetBytes(n).Reverse().ToArray(),
+            int n => BitConverter.GetBytes(n).Reverse().ToArray(),
+            short n => BitConverter.GetBytes(n).Reverse().ToArray(),
+            string s => Encoding.ASCII.GetBytes(s),
 
 
             IByteConvertible bc => bc.ConvertToBytes(),
@@ -59,7 +82,7 @@ namespace Simple_Assembler.Assembler_Primitives
         };
         internal static byte[] ConvertObjectToBytes(object o)
         {
-            if (o is IEnumerable a)
+            if (o is not string && o is IEnumerable a)
             {
                 List<byte> bytes = new();
                 foreach (object obj in a)

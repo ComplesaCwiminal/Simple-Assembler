@@ -43,12 +43,15 @@ namespace Simple_Assembler.Assembler_Primitives.Basic
             {
                 if (item.GetType().IsAssignableTo(typeof(IMM)))
                 {
-                    // The IMM shouldn't appear twice.
-                    if (thisIMM != null)
+                    if (item.HasValue)
                     {
-                        throw new ImmDuplicatesException(thisIMM);
+                        // The IMM shouldn't appear twice.
+                        if (thisIMM != null)
+                        {
+                             throw new ImmDuplicatesException(thisIMM, (IMM)item);
+                        }
+                        thisIMM = (IMM)item;
                     }
-                    thisIMM = (IMM)item;
                 }
             }
             return true;
@@ -56,7 +59,7 @@ namespace Simple_Assembler.Assembler_Primitives.Basic
 
         public override string ToString()
         {
-            return base.ToString() + $" | Current value: 0x{Convert.ToHexString(value)}";
+            return base.ToString() + $" | Current value: 0x{Convert.ToHexString(value.ConvertToBytes(0))}";
         }
     }
 }
