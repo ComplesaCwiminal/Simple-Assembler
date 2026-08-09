@@ -54,8 +54,13 @@ namespace Simple_Assembler.Assembler_Primitives
                     lastIdx = i;
                 }
             }
-
-            return rst[^(int)lastIdx..^0];
+            if (lastIdx > 1)
+            {
+                return rst[^(int)lastIdx..^0];
+            } else
+            {
+                return new byte[1] { rst[rst.Length - 1] };
+            }
         }
         internal static byte[] ConvertSingularToBytes(object ob) => ob switch
         {

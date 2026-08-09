@@ -27,6 +27,8 @@ namespace Simple_Assembler
         private string currentLine { get; set; } = string.Empty;
 
         private bool FirstPassComplete = false;
+        private bool SeenFirstOp = false;
+        private bool InsertedJump = false;
         public Assembler(AssemblerConfigs configs)
         {
             this.configs = configs;
@@ -41,12 +43,30 @@ namespace Simple_Assembler
             } else
             {
                 str = str.Substring(0, str.IndexOf(";"));
+
+                str = str.Trim();
+
                 return str;
             }
         }
         private bool ShouldSkipLine(string str)
         {
             return str.Trim().Length == 0;
+        }
+        private void InsertJumpToStart()
+        {
+            if(!SeenFirstOp && !InsertedJump && this.configs.architecture.operations.ContainsKey("BRA"))
+            {
+                InsertedJump = true;
+                var jmpOp = this.configs.architecture.operations["BRA"];
+                var operation = this.configs.architecture.GetOperationsFromBase(jmpOp, new IValue[1] { new Header() });
+
+                foreach (var op in operation.Reverse())
+                {
+                    lines.Insert(0, op);
+                }
+                bytePosition += (jmpOp.LengthOverride ?? this.configs.architecture.wordLength);
+            }
         }
 
         private void ParseLine(string str)
@@ -58,9 +78,28 @@ namespace Simple_Assembler
 
             if(str.StartsWith('.'))
             {
+                InsertJumpToStart();
+
                 var chunks = str.Split(' ');
                 var sym = new Symbol() { Mnemonic = chunks[0].Substring(1) };
-                var symVal = configs.architecture.GetSymbolValue(string.Join(' ',chunks.Skip(1)).Split(','));
+
+                var raw = string.Join(' ', chunks.Skip(1));
+                List<string> portions = new();
+                bool align = raw.StartsWith("\"");
+                foreach(var item in raw.Split('\"'))
+                {
+                    if(!align)
+                    {
+                        portions.Add("\"" + item + "\"");
+                    } else
+                    {
+                        portions.AddRange(item.Split(','));
+                    }
+
+                    align = !align;
+                }
+
+                var symVal = configs.architecture.GetSymbolValue(portions.ToArray());
 
                 sym.ResolveSymbol(bytePosition, symVal); // It'd be directly after the last written data
 
@@ -83,6 +122,18 @@ namespace Simple_Assembler
                 return;
             }
 
+            if(InsertedJump && !SeenFirstOp) 
+            {
+                if(((Operation)(lines[0])).TryGetSymbols(out var symbols))
+                {
+                    symbols[0].ResolveHeader(bytePosition);
+                } else
+                {
+                    throw new AssemblerException("Illegal state!", (Operation)lines[0]);
+                }
+            }
+            SeenFirstOp = true;
+
             var ops = this.configs.architecture.GetOperationsFromInstruction(str);
             // Assume it's an instruction and so get all the operations that make up said instruction
 
@@ -92,7 +143,7 @@ namespace Simple_Assembler
 
                 lines.Add(op); // Collate it into the assembly queue
 
-                Console.WriteLine(op.ToString());
+                //Console.WriteLine(op.ToString());
                 //Console.WriteLine(bytePosition);
 
                 if (op.TryGetSymbols(out var symbol))
@@ -111,7 +162,7 @@ namespace Simple_Assembler
             {
                 currentLine = next;
 
-                Console.WriteLine(next);
+                //Console.WriteLine(next);
                 // For each line we collect, strip it of trash (comments, padding, etc)
                 next = StripTrash(next);
 
@@ -142,7 +193,7 @@ namespace Simple_Assembler
                 var symbolValue = documentSymbols[op.GetLabel()];
 
                 op.ResolveSymbol(symbolValue.Address, symbolValue.GetValue());
-                Console.WriteLine(op);
+                //Console.WriteLine(op);
             }
 
             linePosition = 0;
@@ -195,6 +246,8 @@ namespace Simple_Assembler
             {
                 await fPass;
                 await sPass;
+
+                Console.WriteLine("Sucessfully finished assembling!");
             }
             catch (AssemblerException e)
             {

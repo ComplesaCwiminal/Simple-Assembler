@@ -22,6 +22,7 @@ namespace Simple_Assembler.Defined_CPUs
             builder.operands = 3;
             builder.immLength = 2;
             builder.wordLength = 6;
+            builder.supportsInitializers = false;
 
             // Define the registers
             builder

@@ -21,7 +21,7 @@ namespace Simple_Assembler.Assembler_Primitives
     public class CPU
     {
         public readonly string Name;
-
+        
         public readonly IReadOnlyDictionary<string, RegisterBase> registers; // The registers inside the CPU, used to make sure nothing is invalid
         public readonly IReadOnlyDictionary<string, IOperation> operations; // The operations the CPU supports, used to- actually. look up one line ^
 
@@ -35,8 +35,11 @@ namespace Simple_Assembler.Assembler_Primitives
         public readonly uint opcodeLength; // The length of the opcode in BITS.
         public readonly uint operandsLength; // The length of the opcode in BITS.
 
-        private InstructionEncoder instEncoder;
 
+        public readonly bool supportsInitializers; // If it needs programs to start with . directives, like .global, or .start
+
+        private InstructionEncoder instEncoder;
+        public readonly string backendInfo;
         private CPU()
         {
             instEncoder = new InstructionEncoder(this);
@@ -57,6 +60,7 @@ namespace Simple_Assembler.Assembler_Primitives
             this.operandsLength = builder.operandsLength;
             this.opcodeLength = builder.opcodeLength;
 
+            this.backendInfo = string.Format(builder.backendInfoTemplate, this.Name);
         }
 
         public byte[] GetInstructionBytes(string instruction)
@@ -80,6 +84,28 @@ namespace Simple_Assembler.Assembler_Primitives
             return Convert.ToBase64String(GetInstructionBytes(instruction));
         }
 
+        public Operation[] GetOperationsFromBase(IOperation op, params string[] instPortions)
+        {
+            var values = instEncoder.getOperandRegisters(out _, instPortions);
+
+            return GetOperationsFromBase(op, values);
+        }
+        public Operation[] GetOperationsFromBase(IOperation op, IValue[] values)
+        {
+            Operation[] operations;
+
+            if (op.GetType().IsSubclassOf(typeof(SymbolicOperation)))
+            {
+                SymbolicOperation symOp = (SymbolicOperation)op;
+                operations = symOp.GetSteps(instEncoder, values);
+            }
+            else
+            {
+                operations = new Operation[1] { instEncoder.GetOperation(op, values) };
+            }
+
+            return operations;
+        }
         public Operation[] GetOperationsFromInstruction(string instruction)
         {
             var instPortions = instruction.Split(' ');
@@ -95,26 +121,8 @@ namespace Simple_Assembler.Assembler_Primitives
             if (operations.TryGetValue(operation, out var op))
             {
                 if (op.Operands.Length > instPortions.Length - 1) { throw new InsufficientOperandsException(); }
-                // Check with the operator that the operands given support what's needed.
-                //return op.GetOperandsValiditity();
-                //var steps = op.GetSteps();
 
-                var steps = 1;
-                Operation[] operations;
-
-                var values = instEncoder.getOperandRegisters(out _, instPortions.Skip(1).ToArray());
-
-                if (op.GetType().IsSubclassOf(typeof(SymbolicOperation)))
-                {
-                    SymbolicOperation symOp = (SymbolicOperation)op;
-                    operations = symOp.GetSteps(instEncoder, values);
-                }
-                else
-                {
-                    operations = new Operation[1] { instEncoder.GetOperation(op, values)  };
-                }
-
-                return operations;
+                return GetOperationsFromBase(op, instPortions.Skip(1).ToArray());
             }
             throw new InvalidInstructionException($"Unknown Mnemonic, {instPortions[0]}", instruction);
         }
@@ -151,7 +159,7 @@ namespace Simple_Assembler.Assembler_Primitives
                 registersString += $"{(registersString == string.Empty ? "" : "\n")}    + {reg.Key}: {reg.Value.ToString()}";
             }
 
-            return $"{this.Name} backend information:" + "\n" +
+            return $"{backendInfo}:" + "\n" +
                 $"Properties: " + "\n" + 
                 $" + Word length: {this.wordLength} bytes" + "\n" +
                 $" + IMM length: {this.immLength} bytes" + "\n" +
@@ -181,6 +189,10 @@ namespace Simple_Assembler.Assembler_Primitives
 
         public uint opcodeLength = 0;
         public uint operandsLength = 0;
+
+        public bool supportsInitializers = true;
+
+        public string backendInfoTemplate = $"{{0}} backend {new DateTime(2026, 8, 8).ToShortDateString()}(c) by CompleCwaft";
 
         private CpuBuilder() {
 
