@@ -85,18 +85,25 @@ namespace Simple_Assembler
 
                 var raw = string.Join(' ', chunks.Skip(1));
                 List<string> portions = new();
-                bool align = raw.StartsWith("\"");
-                foreach(var item in raw.Split('\"'))
+                if (raw.Contains('\"'))
                 {
-                    if(!align)
+                    bool align = raw.StartsWith("\"");
+                    foreach (var item in raw.Split('\"'))
                     {
-                        portions.Add("\"" + item + "\"");
-                    } else
-                    {
-                        portions.AddRange(item.Split(','));
-                    }
+                        if (!align)
+                        {
+                            portions.Add("\"" + item + "\"");
+                        }
+                        else
+                        {
+                            portions.AddRange(item.Split(','));
+                        }
 
-                    align = !align;
+                        align = !align;
+                    }
+                } else
+                {
+                    portions.AddRange(raw.Split(','));
                 }
 
                 var symVal = configs.architecture.GetSymbolValue(portions.ToArray());

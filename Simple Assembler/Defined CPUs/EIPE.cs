@@ -71,7 +71,10 @@ namespace Simple_Assembler.Defined_CPUs
                 .AddOperation(new OperationBase(ValidOperations.Read, ValidOperations.Read, ValidOperations.Write) { Address = (byte)0x18, Mnemonic = "SHL" })
                 .AddOperation(new OperationBase(ValidOperations.Read, ValidOperations.Read, ValidOperations.Write) { Address = (byte)0x19, Mnemonic = "ROL" })
                 .AddOperation(new OperationBase(ValidOperations.Read, ValidOperations.Read, ValidOperations.Write) { Address = (byte)0x1A, Mnemonic = "SHR" })
-                .AddOperation(new OperationBase(ValidOperations.Read, ValidOperations.Read, ValidOperations.Write) { Address = (byte)0x1B, Mnemonic = "ROR" });
+                .AddOperation(new OperationBase(ValidOperations.Read, ValidOperations.Read, ValidOperations.Write) { Address = (byte)0x1B, Mnemonic = "ROR" })
+                .AddOperation(new OperationBase(ValidOperations.Read, ValidOperations.Read, ValidOperations.Write) { Address = (byte)0x1C, Mnemonic = "EQU" })
+                .AddOperation(new OperationBase(ValidOperations.Read, ValidOperations.Read, ValidOperations.Write) { Address = (byte)0x1D, Mnemonic = "GRT" })
+                .AddOperation(new OperationBase(ValidOperations.Read, ValidOperations.Read, ValidOperations.Write) { Address = (byte)0x1E, Mnemonic = "LST" });
 
             return builder.Build();
         }

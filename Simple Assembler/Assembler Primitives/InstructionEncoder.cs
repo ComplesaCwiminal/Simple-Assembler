@@ -71,7 +71,6 @@ namespace Simple_Assembler.Assembler_Primitives
             // If it's a hexadecimal string then convert it.
             if (toParse.Length > 2)
             {
-                
                 // More cases may be added later
                 switch (toParse[0])
                 {
